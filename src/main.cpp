@@ -34,8 +34,8 @@ int main() {
 
     Texture2D grass{};
     bool hasGrass = false;
-    if (FileExists("assets/grass4dirtyb.png")) {
-        grass = LoadTexture("assets/grass4dirtyb.png");
+    if (FileExists("assets/grasstype4.png")) {
+        grass = LoadTexture("assets/grasstype4.png");
         if (grass.id) {
             SetTextureWrap(grass, TEXTURE_WRAP_REPEAT);
             SetTextureFilter(grass, TEXTURE_FILTER_BILINEAR);
@@ -112,7 +112,7 @@ int main() {
         DrawStick(moveCenter, leftStick, "MOVE"); DrawStick(lookCenter, rightStick, "LOOK");
         if (!hasGrass) {
             DrawRectangle(12, 78, 290, 28, Fade(BLACK, 0.45f));
-            DrawText("Missing assets/grass4dirtyb.png", 20, 86, 11, YELLOW);
+            DrawText("Missing assets/grasstype4.png", 20, 86, 11, YELLOW);
         }
         EndDrawing();
     }
