@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout game source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Prepare Raylib Android project
+        run: |
+          git clone --depth 1 https://github.com/KarvinJ/raylib-mobile.git android-build
+          rm android-build/app/src/main/cpp/main.c
+          cp src/main.cpp android-build/app/src/main/cpp/main.cpp
+          sed -i 's/set(CMAKE_CXX_STANDARD 11)/set(CMAKE_CXX_STANDARD 17)/' android-build/app/src/main/cpp/CMakeLists.txt
+          sed -i 's/^app.name=.*/app.name=MyGTWmap/' android-build/gradle.properties
+          sed -i 's/^app.native_library_name=.*/app.native_library_name=mygtwmap/' android-build/gradle.properties
+          sed -i 's/^app.application_id=.*/app.application_id=com.avioverse6.mytgwmap/' android-build/gradle.properties
+          sed -i 's/^gl.version=.*/gl.version=ES20/' android-build/gradle.properties
+          mkdir -p android-build/app/src/main/assets
+          curl --fail --location --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/mountainsfs.grasstype4.png" -o android-build/app/src/main/assets/grasstype4.png
+          test -s android-build/app/src/main/assets/grasstype4.png
+
+      - name: Build debug APK
+        working-directory: android-build
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyGTWmap-android-debug
+          path: android-build/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
