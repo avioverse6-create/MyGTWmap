@@ -3,20 +3,22 @@
 #include <cmath>
 
 static constexpr float WORLD_SIZE = 20000.0f;
-static constexpr float MOVE_SPEED = 90.0f;
+static constexpr float MOVE_SPEED = 65.0f;
+static constexpr float LOOK_SENSITIVITY = 0.0045f;
 
 static Vector2 ClampStick(Vector2 p, Vector2 center, float radius) {
     Vector2 d = Vector2Subtract(p, center);
     float len = Vector2Length(d);
-    if (len > radius) d = Vector2Scale(d, radius / len);
+    if (len > radius && len > 0.0f) d = Vector2Scale(d, radius / len);
     return Vector2Scale(d, 1.0f / radius);
 }
-static void DrawStick(Vector2 center, Vector2 value, const char* label) {
-    DrawCircleV(center, 58, Fade(DARKGRAY, 0.48f));
-    DrawCircleLines((int)center.x, (int)center.y, 58, Fade(RAYWHITE, 0.55f));
-    DrawCircleV(Vector2Add(center, Vector2Scale(value, 31)), 25, Fade(RAYWHITE, 0.78f));
-    DrawText(label, (int)center.x - 18, (int)center.y + 69, 13, RAYWHITE);
+
+static void DrawMoveStick(Vector2 center, Vector2 value) {
+    DrawCircleV(center,  60, Fade(BLACK, 0.20f));
+    DrawCircleLines((int)center.x, (int)center.y, 60, Fade(RAYWHITE, 0.30f));
+    DrawCircleV(Vector2Add(center, Vector2Scale(value, 31)), 27, Fade(RAYWHITE, 0.72f));
 }
+
 int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(1280, 720, "MyGTWmap");
@@ -24,98 +26,131 @@ int main() {
     SetExitKey(KEY_NULL);
 
     Camera3D camera{};
-    camera.position = {0, 35, 80}; camera.target = {0, 0, 0};
-    camera.up = {0, 1, 0}; camera.fovy = 65; camera.projection = CAMERA_PERSPECTIVE;
+    camera.position = {0, 35, 80};
+    camera.target = {0, 0, 0};
+    camera.up = {0, 1, 0};
+    camera.fovy = 65;
+    camera.projection = CAMERA_PERSPECTIVE;
 
     Mesh mesh = GenMeshPlane(WORLD_SIZE, WORLD_SIZE, 1, 1);
     for (int i = 0; i < mesh.vertexCount * 2; ++i) mesh.texcoords[i] *= 1800.0f;
     UploadMesh(&mesh, false);
     Model ground = LoadModelFromMesh(mesh);
 
+    // Android packages assets at the asset root; desktop CMake keeps them in assets/.
     Texture2D grass{};
     bool hasGrass = false;
-    if (FileExists("assets/grasstype4.png")) {
-        grass = LoadTexture("assets/grasstype4.png");
-        if (grass.id) {
-            SetTextureWrap(grass, TEXTURE_WRAP_REPEAT);
-            SetTextureFilter(grass, TEXTURE_FILTER_BILINEAR);
-            ground.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = grass;
-            hasGrass = true;
+    const char* texturePaths[] = {"grasstype4.png", "assets/grasstype4.png"};
+    for (const char* path : texturePaths) {
+        if (FileExists(path)) {
+            grass = LoadTexture(path);
+            if (grass.id != 0) {
+                SetTextureWrap(grass, TEXTURE_WRAP_REPEAT);
+                SetTextureFilter(grass, TEXTURE_FILTER_BILINEAR);
+                ground.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = grass;
+                hasGrass = true;
+                break;
+            }
         }
     }
 
-    float yaw = 0, pitch = -0.22f;
-    Vector2 leftStick{0, 0}, rightStick{0, 0};
-    int moveTouch = -1, lookTouch = -1;
+    float yaw = 0.0f;
+    float pitch = -0.28f;
+    Vector2 move{0, 0};
+    int moveTouch = -1;
+    int lookTouch = -1;
+    Vector2 previousLook{0, 0};
+    Vector2 moveCenter{100, 0};
+
     while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-        int sw = GetScreenWidth(), sh = GetScreenHeight();
-        Vector2 moveCenter{95, (float)sh - 112}, lookCenter{(float)sw - 100, (float)sh - 112};
-        Vector2 move{0, 0}, look{0, 0};
-        bool ascend = false, descend = false, sprint = IsKeyDown(KEY_LEFT_SHIFT);
+        const float dt = GetFrameTime();
+        const int sw = GetScreenWidth();
+        const int sh = GetScreenHeight();
+        moveCenter = {100.0f, (float)sh - 112.0f};
+        move = {0, 0};
+        Vector2 lookDelta{0, 0};
+        bool ascend = IsKeyDown(KEY_E) || IsKeyDown(KEY_SPACE);
+        bool descend = IsKeyDown(KEY_Q);
+        const bool sprint = IsKeyDown(KEY_LEFT_SHIFT);
 
         if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) move.y -= 1;
         if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) move.y += 1;
         if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) move.x -= 1;
         if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) move.x += 1;
-        ascend = IsKeyDown(KEY_E) || IsKeyDown(KEY_SPACE);
-        descend = IsKeyDown(KEY_Q);
+
         if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
             Vector2 md = GetMouseDelta();
-            look.x = md.x * 0.004f; look.y = md.y * 0.004f;
+            lookDelta = {md.x * LOOK_SENSITIVITY, md.y * LOOK_SENSITIVITY};
         }
 
+        bool foundMove = false;
+        bool foundLook = false;
         for (int i = 0; i < GetTouchPointCount(); ++i) {
-            int id = GetTouchPointId(i);
-            Vector2 p = GetTouchPosition(i);
-            if (moveTouch == -1 && p.x < sw * 0.48f && p.y > sh * 0.48f) moveTouch = id;
-            else if (lookTouch == -1 && p.x >= sw * 0.48f && p.y > sh * 0.30f) lookTouch = id;
-            if (id == moveTouch) move = ClampStick(p, moveCenter, 58);
-            if (id == lookTouch) {
-                static Vector2 previous{};
-                look.x += (p.x - previous.x) * 0.006f;
-                look.y += (p.y - previous.y) * 0.006f;
-                previous = p;
+            const int id = GetTouchPointId(i);
+            const Vector2 p = GetTouchPosition(i);
+
+            if (id == moveTouch) {
+                foundMove = true;
+                move = ClampStick(p, moveCenter, 60.0f);
+            } else if (id == lookTouch) {
+                foundLook = true;
+                lookDelta.x += (p.x - previousLook.x) * LOOK_SENSITIVITY;
+                lookDelta.y += (p.y - previousLook.y) * LOOK_SENSITIVITY;
+                previousLook = p;
+            } else if (moveTouch == -1 && p.x < sw * 0.46f && p.y > sh * 0.48f) {
+                moveTouch = id;
+                foundMove = true;
+                move = ClampStick(p, moveCenter, 60.0f);
+            } else if (lookTouch == -1 && p.x >= sw * 0.46f) {
+                lookTouch = id;
+                previousLook = p;
+                foundLook = true;
             }
         }
-        if (GetTouchPointCount() == 0) { moveTouch = lookTouch = -1; leftStick = rightStick = {0, 0}; }
-        else leftStick = move;
+        if (!foundMove) moveTouch = -1;
+        if (!foundLook) lookTouch = -1;
 
         if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
             Vector2 p = GetMousePosition();
-            if (p.x < sw * 0.48f && p.y > sh * 0.48f) move = ClampStick(p, moveCenter, 58);
-            else if (p.x > sw * 0.48f && p.y > sh * 0.30f) {
-                Vector2 md = GetMouseDelta(); look.x += md.x * 0.006f; look.y += md.y * 0.006f;
+            if (p.x < sw * 0.46f && p.y > sh * 0.48f)
+                move = ClampStick(p, moveCenter, 60.0f);
+            else if (p.x >= sw * 0.46f) {
+                Vector2 md = GetMouseDelta();
+                lookDelta.x += md.x * LOOK_SENSITIVITY;
+                lookDelta.y += md.y * LOOK_SENSITIVITY;
             }
         }
 
-        yaw += look.x;
-        pitch = Clamp(pitch + look.y, -1.45f, 1.45f);
+        yaw += lookDelta.x;
+        pitch = Clamp(pitch + lookDelta.y, -1.35f, 1.35f);
+
         Vector3 forward{sinf(yaw) * cosf(pitch), sinf(pitch), -cosf(yaw) * cosf(pitch)};
-        Vector3 right{cosf(yaw), 0, sinf(yaw)};
-        float speed = MOVE_SPEED * (sprint ? 3.0f : 1.0f);
-        Vector3 velocity = Vector3Add(Vector3Scale(forward, -move.y * speed), Vector3Scale(right, move.x * speed));
+        Vector3 flatForward{sinf(yaw), 0.0f, -cosf(yaw)};
+        Vector3 right{cosf(yaw), 0.0f, sinf(yaw)};
+        const float speed = MOVE_SPEED * (sprint ? 2.5f : 1.0f);
+        Vector3 velocity = Vector3Add(
+            Vector3Scale(flatForward, -move.y * speed),
+            Vector3Scale(right, move.x * speed)
+        );
         camera.position = Vector3Add(camera.position, Vector3Scale(velocity, dt));
         if (ascend) camera.position.y += speed * dt;
         if (descend) camera.position.y -= speed * dt;
-        camera.position.y = Clamp(camera.position.y + GetMouseWheelMove() * 12.0f, 2, 2500);
-        camera.target = Vector3Add(camera.position, Vector3Scale(forward, 100));
+        camera.position.y = Clamp(camera.position.y + GetMouseWheelMove() * 12.0f, 3.0f, 2500.0f);
+        camera.target = Vector3Add(camera.position, Vector3Scale(forward, 100.0f));
 
         BeginDrawing();
         ClearBackground({112, 169, 205, 255});
         BeginMode3D(camera);
-            DrawModel(ground, {0, 0, 0}, 1, WHITE);
+            DrawModel(ground, {0, 0, 0}, 1.0f, WHITE);
         EndMode3D();
-        DrawRectangle(12, 12, 245, 58, Fade(BLACK, 0.42f));
-        DrawText("MyGTWmap | C++ 3D terrain", 24, 21, 17, RAYWHITE);
-        DrawText(TextFormat("X %.0f  Y %.0f  Z %.0f", camera.position.x, camera.position.y, camera.position.z), 24, 44, 12, RAYWHITE);
-        DrawStick(moveCenter, leftStick, "MOVE"); DrawStick(lookCenter, rightStick, "LOOK");
-        if (!hasGrass) {
-            DrawRectangle(12, 78, 290, 28, Fade(BLACK, 0.45f));
-            DrawText("Missing assets/grasstype4.png", 20, 86, 11, YELLOW);
-        }
+
+        // Minimal mobile movement control; no debug labels or developer HUD.
+        if (GetTouchPointCount() > 0 || IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+            DrawMoveStick(moveCenter, move);
+
         EndDrawing();
     }
+
     if (hasGrass) UnloadTexture(grass);
     UnloadModel(ground);
     CloseWindow();
