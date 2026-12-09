@@ -10,7 +10,15 @@ set(ASSET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets")
 set(GRASS_TEXTURE "${ASSET_DIR}/grass4dirtyb.png")
 file(MAKE_DIRECTORY "${ASSET_DIR}")
 
-if(NOT EXISTS "${GRASS_TEXTURE}" OR EXISTS "${GRASS_TEXTURE}.download")
+set(NEED_GRASS_DOWNLOAD TRUE)
+if(EXISTS "${GRASS_TEXTURE}")
+  file(SIZE "${GRASS_TEXTURE}" GRASS_TEXTURE_SIZE)
+  if(GRASS_TEXTURE_SIZE GREATER 8)
+    set(NEED_GRASS_DOWNLOAD FALSE)
+  endif()
+endif()
+
+if(NEED_GRASS_DOWNLOAD)
   file(DOWNLOAD
     "https://files.prineside.com/gtasa_samp_game_texture/png/mountainsfs.grass4dirtyb.png"
     "${GRASS_TEXTURE}"
@@ -21,6 +29,7 @@ if(NOT EXISTS "${GRASS_TEXTURE}" OR EXISTS "${GRASS_TEXTURE}.download")
   list(GET GRASS_DOWNLOAD_STATUS 0 GRASS_DOWNLOAD_CODE)
   if(NOT GRASS_DOWNLOAD_CODE EQUAL 0)
     list(GET GRASS_DOWNLOAD_STATUS 1 GRASS_DOWNLOAD_MESSAGE)
+    file(REMOVE "${GRASS_TEXTURE}")
     message(FATAL_ERROR "Could not download GTA SA grass texture: ${GRASS_DOWNLOAD_MESSAGE}")
   endif()
 endif()
