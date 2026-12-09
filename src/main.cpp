@@ -104,7 +104,7 @@ int main() {
         BeginDrawing();
         ClearBackground({112, 169, 205, 255});
         BeginMode3D(camera);
-            DrawModel(ground, {0, 0, 0}, 1, {205, 255, 190, 255});
+            DrawModel(ground, {0, 0, 0}, 1, WHITE);
         EndMode3D();
         DrawRectangle(12, 12, 245, 58, Fade(BLACK, 0.42f));
         DrawText("MyGTWmap | C++ 3D terrain", 24, 21, 17, RAYWHITE);
