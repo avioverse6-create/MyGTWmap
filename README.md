@@ -1,26 +1,23 @@
-# MyGTWmap — C++ mobile 3D map
+# MyGTWmap — native C++ 3D game map
 
-This is a native C++ game prototype, not an HTML website.
+This is a native C++ game prototype (not a website), built with Raylib 5.5.
 
-## Current prototype
-- C++17 and Raylib 5.5.
-- One flat terrain, 20,000 × 20,000 world units.
-- Free 3D camera with look, movement and vertical travel.
-- Touch sticks for mobile input; keyboard/mouse for desktop testing.
-- Repeating UV coordinates for a tiled ground texture.
+## Included
+- A 20,000 × 20,000 flat terrain.
+- Free 3D camera and mobile touch movement/look controls.
+- Keyboard and mouse controls for desktop testing.
+- Original GTA San Andreas texture `grass4dirtyb` from `mountainsfs.txd`, downloaded automatically by CMake into `assets/grass4dirtyb.png`.
 
-## Desktop build
+## Build
 Install CMake and a C++ compiler, then run:
+
     cmake -S . -B build
     cmake --build build --config Release
 
-Run the executable from the repository root so relative asset paths resolve.
+CMake downloads the grass texture from the Prineside GTA SA texture archive during configuration. An internet connection is required for the first configure. Run the game from the repository root so the relative asset path resolves.
 
-## GTA SA grass texture
-Put the source texture at:
-    assets/grass4dirtyb.png
-
-The program repeats that image over the terrain. The original GTA SA image is not included in this repository yet; the game displays a warning if the file is absent. This avoids pretending an unverified external URL is a bundled asset.
+Texture source: https://dev.prineside.com/en/gtasa_samp_game_texture/view/mountainsfs/
+Direct image used by the build: https://files.prineside.com/gtasa_samp_game_texture/png/mountainsfs.grass4dirtyb.png
 
 ## Android
-The source uses Raylib input APIs suitable for touch controls. Android APK packaging still requires an Android NDK/SDK project wrapper and a verified texture asset; this commit replaces the browser prototype with the actual C++ game source and build definition.
+The game source is C++ and uses Raylib touch APIs. Packaging an Android APK still requires an Android NDK/SDK build setup; this repository currently contains the native game source and CMake project.
