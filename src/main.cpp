@@ -145,7 +145,7 @@ int main() {
         EndMode3D();
 
         // Minimal mobile movement control; no debug labels or developer HUD.
-        if (GetTouchPointCount() > 0 || IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        if (moveTouch != -1 || (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && GetMouseX() < sw * 0.46f))
             DrawMoveStick(moveCenter, move);
 
         EndDrawing();
