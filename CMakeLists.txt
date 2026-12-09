@@ -4,8 +4,7 @@ project(MyGTWmap LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Fetch the green GTA San Andreas grass texture into the game assets.
-# This URL was checked: it serves the grass4dirtyb preview/source image.
+# Fetch the original GTA San Andreas grasstype4 texture unchanged into game assets.
 set(ASSET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets")
 set(GRASS_TEXTURE "${ASSET_DIR}/grasstype4.png")
 file(MAKE_DIRECTORY "${ASSET_DIR}")
